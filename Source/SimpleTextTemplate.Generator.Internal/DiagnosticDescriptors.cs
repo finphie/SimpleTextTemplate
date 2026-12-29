@@ -83,4 +83,15 @@ static class DiagnosticDescriptors
         nameof(SimpleTextTemplate),
         DiagnosticSeverity.Error,
         true);
+
+    /// <summary>
+    /// 大文字と小文字を区別しない場合に複数のメンバーが一致するときの診断情報です。
+    /// </summary>
+    public static readonly DiagnosticDescriptor AmbiguousIdentifier = new(
+        "STT1007",
+        "識別子が曖昧です。",
+        "識別子({0})に一致するメンバーが複数あります。大文字と小文字を宣言どおりに指定してください。",
+        nameof(SimpleTextTemplate),
+        DiagnosticSeverity.Error,
+        true);
 }

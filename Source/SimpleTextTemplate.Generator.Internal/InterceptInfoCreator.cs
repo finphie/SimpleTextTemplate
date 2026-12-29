@@ -24,6 +24,7 @@ ref struct InterceptInfoCreator
     readonly SemanticModel _semanticModel;
     readonly Compilation _compilation;
     readonly IMethodSymbol _methodSymbol;
+    readonly bool _ignoreCase;
 
     readonly InvocationExpressionSyntax _invocationExpression;
 
@@ -54,12 +55,14 @@ ref struct InterceptInfoCreator
     /// </summary>
     /// <param name="context">コンテキスト</param>
     /// <param name="methodSymbol">メソッドシンボル</param>
-    public InterceptInfoCreator(GeneratorSyntaxContext context, IMethodSymbol methodSymbol)
+    /// <param name="ignoreCase">識別子の大文字と小文字を区別しないかどうか</param>
+    public InterceptInfoCreator(GeneratorSyntaxContext context, IMethodSymbol methodSymbol, bool ignoreCase)
     {
         _context = context;
         _semanticModel = _context.SemanticModel;
         _compilation = _semanticModel.Compilation;
         _methodSymbol = methodSymbol;
+        _ignoreCase = ignoreCase;
 
         _invocationExpression = _context.Node as InvocationExpressionSyntax
             ?? throw new ArgumentException($"{nameof(context)}.{nameof(context.Node)}が{nameof(InvocationExpressionSyntax)}ではありません。");
@@ -195,6 +198,9 @@ ref struct InterceptInfoCreator
         var contextMembers = contextType.GetFieldsAndProperties().ToFrozenDictionary(
             static x => x.Name,
             static x => (Symbol: x, Formattable: x.GetFieldOrPropertyType().Interfaces.GetFormattableType()));
+        var ignoreCaseMembers = _ignoreCase
+            ? contextMembers.Values.ToLookup(static x => x.Symbol.Name, StringComparer.OrdinalIgnoreCase)
+            : null;
 
         foreach (var (block, utf8Value, format, identifierProvider) in template.Blocks)
         {
@@ -210,14 +216,22 @@ ref struct InterceptInfoCreator
 
             Debug.Assert(block == BlockType.Identifier, "BlockType.Identifierではない場合、テンプレート解析に不具合があります。");
 
-            // 識別子がコンテキストに存在しない
+            // 完全一致を優先し、候補が一つの場合のみ大文字と小文字を無視する。
             if (!contextMembers.TryGetValue(value, out var identifier))
             {
-                _diagnostics.Add(Diagnostic.Create(DiagnosticDescriptors.InvalidIdentifier, _contextArgument.GetLocation(), value));
-                continue;
+                var matches = ignoreCaseMembers?[value];
+                var count = matches?.Count() ?? 0;
+                if (count != 1)
+                {
+                    var descriptor = count == 0 ? DiagnosticDescriptors.InvalidIdentifier : DiagnosticDescriptors.AmbiguousIdentifier;
+                    _diagnostics.Add(Diagnostic.Create(descriptor, _contextArgument.GetLocation(), value));
+                    continue;
+                }
+
+                identifier = matches!.Single();
             }
 
-            AddIdentifier(identifier.Symbol, identifier.Formattable, value, format, identifierProvider);
+            AddIdentifier(identifier.Symbol, identifier.Formattable, identifier.Symbol.Name, format, identifierProvider);
         }
 
         _success = true;

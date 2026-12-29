@@ -23,8 +23,15 @@ public sealed class TemplateGenerator : IIncrementalGenerator
             // System.Diagnostics.Debugger.Launch();
         }
 #endif
+        var ignoreCase = context.AnalyzerConfigOptionsProvider.Select(static (options, _) =>
+            options.GlobalOptions.TryGetValue("build_property.SimpleTextTemplateIgnoreCase", out var value)
+                && bool.TryParse(value, out var enabled)
+                && enabled);
+
         var provider = context.SyntaxProvider
-            .CreateSyntaxProvider(IsPotentialRenderMethodInvocation, GetInterceptInfoOrDiagnostic)
+            .CreateSyntaxProvider(IsPotentialRenderMethodInvocation, static (syntaxContext, _) => syntaxContext)
+            .Combine(ignoreCase)
+            .Select(static (pair, token) => GetInterceptInfoOrDiagnostic(pair.Left, pair.Right, token))
             .Where(static x => x is not null)
             .Select(static (x, _) => x!);
 
@@ -52,7 +59,7 @@ public sealed class TemplateGenerator : IIncrementalGenerator
             };
     }
 
-    static InterceptInfoOrDiagnostic? GetInterceptInfoOrDiagnostic(GeneratorSyntaxContext context, CancellationToken cancellationToken)
+    static InterceptInfoOrDiagnostic? GetInterceptInfoOrDiagnostic(GeneratorSyntaxContext context, bool ignoreCase, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -76,7 +83,7 @@ public sealed class TemplateGenerator : IIncrementalGenerator
             return null;
         }
 
-        var creator = new InterceptInfoCreator(context, methodSymbol);
+        var creator = new InterceptInfoCreator(context, methodSymbol, ignoreCase);
         creator.Parse(cancellationToken);
 
         return new InterceptInfoOrDiagnostic(creator.Intercept, creator.Diagnostics);

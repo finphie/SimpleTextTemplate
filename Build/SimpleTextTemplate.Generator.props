@@ -4,4 +4,8 @@
     <InterceptorsNamespaces>$(InterceptorsNamespaces);SimpleTextTemplate.Generator</InterceptorsNamespaces>
   </PropertyGroup>
 
+  <ItemGroup>
+    <CompilerVisibleProperty Include="SimpleTextTemplateIgnoreCase" />
+  </ItemGroup>
+
 </Project>

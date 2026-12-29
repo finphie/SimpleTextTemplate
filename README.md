@@ -90,6 +90,21 @@ file static class Intercept
 }
 ```
 
+#### 変数名の大文字と小文字を区別しない
+
+既定では変数名の大文字と小文字を区別します。
+ソースジェネレーターで `{{ name }}` を `Name` プロパティに対応させるには、利用側のプロジェクトファイルに次の設定を追加します。
+
+```xml
+<PropertyGroup>
+  <SimpleTextTemplateIgnoreCase>true</SimpleTextTemplateIgnoreCase>
+</PropertyGroup>
+```
+
+完全に一致するメンバーを優先し、見つからない場合に限り `StringComparer.OrdinalIgnoreCase` で検索します。
+例えば `Name` と `NAME` が両方ある場合、`{{ Name }}` は `Name` を参照し、`{{ name }}` は曖昧なためエラー `STT1007` になります。
+この設定は実行時の `Template.Render` には影響しません。
+
 ### SimpleTextTemplate
 
 ```csharp
